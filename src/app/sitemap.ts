@@ -5,28 +5,35 @@ import { siteConfig } from "@/lib/site";
 import { getAllCodeRecords, getCodeSlug, getStateSlug } from "@/lib/state-content";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  // Real change dates, not the build time: a sitemap whose every URL claims to
+  // have changed on each deploy teaches crawlers to ignore lastmod.
+  const dataUpdated = new Date(siteConfig.dataUpdated);
+  const latestPost = new Date(
+    posts.reduce((latest, post) => (post.date > latest ? post.date : latest), posts[0].date)
+  );
+
   return [
     {
       url: siteConfig.url,
-      lastModified: new Date(),
+      lastModified: dataUpdated,
       changeFrequency: "weekly",
       priority: 1,
     },
     {
       url: `${siteConfig.url}/states`,
-      lastModified: new Date(),
+      lastModified: dataUpdated,
       changeFrequency: "weekly" as const,
       priority: 0.9,
     },
     {
       url: `${siteConfig.url}/data`,
-      lastModified: new Date(),
+      lastModified: dataUpdated,
       changeFrequency: "weekly" as const,
       priority: 0.9,
     },
     {
       url: `${siteConfig.url}/blog`,
-      lastModified: new Date(),
+      lastModified: latestPost,
       changeFrequency: "weekly" as const,
       priority: 0.9,
     },
@@ -38,13 +45,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
     ...indiaStatesWithDistricts.map((state) => ({
       url: `${siteConfig.url}/states/${getStateSlug(state)}`,
-      lastModified: new Date(),
+      lastModified: dataUpdated,
       changeFrequency: "monthly" as const,
       priority: 0.85,
     })),
     ...getAllCodeRecords().map(({ district }) => ({
       url: `${siteConfig.url}/codes/${getCodeSlug(district.rtoCode)}`,
-      lastModified: new Date(),
+      lastModified: dataUpdated,
       changeFrequency: "monthly" as const,
       priority: 0.7,
     })),

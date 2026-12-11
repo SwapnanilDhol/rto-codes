@@ -275,9 +275,14 @@ export default async function CodePage({ params }: CodePageProps) {
             <h2 className="text-2xl font-semibold tracking-[-0.03em]">
               All {state.districts.length} codes in {state.name}
             </h2>
-            <Link href={getStateUrl(state)} className={pillLinkClass}>
-              Open {state.name} page
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/?state=${state.code.toLowerCase()}`} className={pillLinkClass}>
+                View on map
+              </Link>
+              <Link href={getStateUrl(state)} className={pillLinkClass}>
+                Open {state.name} page
+              </Link>
+            </div>
           </div>
           <ul className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {state.districts.map((entry) => {

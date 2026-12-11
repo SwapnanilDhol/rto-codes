@@ -13,6 +13,9 @@ export const siteConfig = {
     "Search India RTO registration codes by state, transport office, and prefix. Browse official-style registration marks across states and union territories.",
   url: "https://rto.codes",
   locale: "en_IN",
+  // Date the code dataset (src/data/districts.ts) last changed. Bump it when the data does;
+  // it feeds the sitemap, the dataset download, and structured data.
+  dataUpdated: "2026-04-09",
   ogImagePath: "/opengraph-image",
   twitterImagePath: "/twitter-image",
   keywords: [

@@ -127,10 +127,10 @@ export default async function StatePage({ params }: StatePageProps) {
               Back to states
             </Link>
             <Link
-              href="/"
+              href={`/?state=${state.code.toLowerCase()}`}
               className="rounded-full border border-slate-200/90 bg-white/80 px-4 py-2 text-sm font-medium transition hover:border-sky-300 hover:text-sky-700 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-sky-400/40 dark:hover:text-sky-300"
             >
-              Open lookup
+              View on map
             </Link>
           </div>
           <a

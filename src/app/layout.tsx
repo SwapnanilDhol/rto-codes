@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import SiteNav from "@/components/SiteNav";
-import { absoluteOgImageUrl, absoluteTwitterImageUrl, siteConfig } from "@/lib/site";
+import { siteConfig } from "@/lib/site";
 import "./globals.css";
 
 // Keep in sync with resolveTheme() in ThemeProvider.
@@ -25,9 +25,6 @@ export const metadata: Metadata = {
   },
   description: siteConfig.description,
   keywords: [...siteConfig.keywords],
-  alternates: {
-    canonical: "/",
-  },
   category: "reference",
   authors: [{ name: siteConfig.name }],
   creator: siteConfig.name,
@@ -50,20 +47,13 @@ export const metadata: Metadata = {
     title: "RTO.codes | India RTO Code Lookup",
     description: siteConfig.description,
     locale: siteConfig.locale,
-    images: [
-      {
-        url: absoluteOgImageUrl,
-        width: 1200,
-        height: 630,
-        alt: "RTO.codes social preview card",
-      },
-    ],
+    // Share images come from the opengraph-image / twitter-image files, so every
+    // page inherits one even when it sets its own openGraph fields.
   },
   twitter: {
     card: "summary_large_image",
     title: "RTO.codes | India RTO Code Lookup",
     description: siteConfig.description,
-    images: [absoluteTwitterImageUrl],
   },
   manifest: "/manifest.webmanifest",
   icons: {

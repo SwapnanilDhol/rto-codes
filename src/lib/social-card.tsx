@@ -1,6 +1,38 @@
 import { siteConfig, siteStats } from "@/lib/site";
 
-export function renderSocialCard() {
+export type SocialCardOptions = {
+  eyebrow?: string;
+  /** Headline, one entry per line. */
+  titleLines?: string[];
+  description?: string;
+  chips?: string[];
+  /** Text on the preview plate, e.g. "MH 12 PK 1310". */
+  plateText?: string;
+  stats?: [SocialCardStat, SocialCardStat];
+};
+
+type SocialCardStat = { label: string; value: string };
+
+/** Shrink the headline so long names (some union territories) still fit the column. */
+function getTitleFontSize(lines: string[]) {
+  const longest = Math.max(...lines.map((line) => line.length));
+  if (longest <= 15) return 76;
+  if (longest <= 20) return 60;
+  if (longest <= 28) return 46;
+  return 36;
+}
+
+export function renderSocialCard({
+  eyebrow = "India vehicle registration",
+  titleLines = ["Search India", "RTO codes fast."],
+  description = `Browse ${siteStats.totalCodes} registration marks across ${siteStats.totalStates} states and union territories with a map-first, shareable lookup.`,
+  chips = ["MH", "DL", "KA", "TN", "TS / TG", "GJ"],
+  plateText = "XX 28 PK 1310",
+  stats = [
+    { label: "Coverage", value: `${siteStats.totalStates} states / UTs` },
+    { label: "Codes listed", value: String(siteStats.totalCodes) },
+  ],
+}: SocialCardOptions = {}) {
   return (
     <div
       style={{
@@ -38,7 +70,7 @@ export function renderSocialCard() {
           alignItems: "stretch",
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 680 }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 620 }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div
               style={{
@@ -61,7 +93,7 @@ export function renderSocialCard() {
                   boxShadow: "0 0 24px rgba(56,189,248,0.65)",
                 }}
               />
-              India vehicle registration
+              {eyebrow}
             </div>
 
             <div
@@ -69,33 +101,34 @@ export function renderSocialCard() {
                 display: "flex",
                 flexDirection: "column",
                 marginTop: 24,
-                fontSize: 76,
-                lineHeight: 1,
+                fontSize: getTitleFontSize(titleLines),
+                lineHeight: 1.05,
                 fontWeight: 800,
                 letterSpacing: "-0.06em",
               }}
             >
-              <span>Search India</span>
-              <span>RTO codes fast.</span>
+              {titleLines.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
             </div>
 
             <div
               style={{
                 display: "flex",
                 marginTop: 22,
-                maxWidth: 590,
+                maxWidth: 580,
                 color: "rgba(226,232,240,0.92)",
                 fontSize: 30,
                 lineHeight: 1.45,
                 fontWeight: 500,
               }}
             >
-              Browse {siteStats.totalCodes} registration marks across {siteStats.totalStates} states and union territories with a map-first, shareable lookup.
+              {description}
             </div>
           </div>
 
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            {["MH", "DL", "KA", "TN", "TS / TG", "GJ"].map((chip) => (
+            {chips.map((chip) => (
               <div
                 key={chip}
                 style={{
@@ -121,7 +154,7 @@ export function renderSocialCard() {
 
         <div
           style={{
-            width: 340,
+            width: 410,
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
@@ -227,12 +260,14 @@ export function renderSocialCard() {
                   marginLeft: 18,
                   color: "#111111",
                   fontWeight: 800,
-                  fontSize: 46,
+                  // Sized so a full plate ("MH 12 PK 1310") stays on one line.
+                  fontSize: 33,
+                  whiteSpace: "nowrap",
                   letterSpacing: "0.04em",
                   textTransform: "uppercase",
                 }}
               >
-                XX 28 PK 1310
+                {plateText}
               </div>
               <div
                 style={{
@@ -270,18 +305,18 @@ export function renderSocialCard() {
             >
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <div style={{ fontSize: 14, letterSpacing: "0.16em", textTransform: "uppercase", color: "#94a3b8" }}>
-                  Coverage
+                  {stats[0].label}
                 </div>
                 <div style={{ display: "flex", fontSize: 28, fontWeight: 800 }}>
-                  {siteStats.totalStates} states / UTs
+                  {stats[0].value}
                 </div>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, textAlign: "right" }}>
                 <div style={{ fontSize: 14, letterSpacing: "0.16em", textTransform: "uppercase", color: "#94a3b8" }}>
-                  Codes listed
+                  {stats[1].label}
                 </div>
                 <div style={{ display: "flex", fontSize: 28, fontWeight: 800 }}>
-                  {siteStats.totalCodes}
+                  {stats[1].value}
                 </div>
               </div>
             </div>

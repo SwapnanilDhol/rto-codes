@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { GeoJSON, MapContainer, useMap } from "react-leaflet";
-import L, { LatLngBoundsExpression, Layer, LeafletMouseEvent } from "leaflet";
+import L, { Layer, LeafletMouseEvent } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { RTOFeature, RTOGeoJSON } from "@/types/rto";
 import { indiaStatesGeoJSON } from "@/data/loader";
@@ -20,7 +20,7 @@ interface RTOMapProps {
   detailLevel?: "state" | "district";
 }
 
-const INDIA_BOUNDS: LatLngBoundsExpression = [
+const INDIA_BOUNDS: L.LatLngBoundsLiteral = [
   [6.0, 68.0],
   [37.0, 97.0],
 ];
@@ -72,25 +72,20 @@ function MapController({
   }, [map]);
 
   useEffect(() => {
-    if (hasFittedInitialBounds.current) return;
-    map.fitBounds(INDIA_BOUNDS, {
-      padding: [4, 4],
-      animate: false,
-    });
-    hasFittedInitialBounds.current = true;
-  }, [map]);
-
-  useEffect(() => {
-    if (!selectedRTO) return;
-
-    const bounds = getBoundsFromFeature(selectedRTO);
+    // No selection means the overview: all of India.
+    const bounds = selectedRTO ? getBoundsFromFeature(selectedRTO) : L.latLngBounds(INDIA_BOUNDS);
     if (!bounds) return;
+
+    // The first fit, on load, should not animate from the placeholder view.
+    const isInitialFit = !hasFittedInitialBounds.current;
+    hasFittedInitialBounds.current = true;
 
     const fit = () => {
       map.stop();
       map.fitBounds(bounds, {
-        padding: [48, 48],
-        maxZoom: FIT_MAX_ZOOM[detailLevel],
+        padding: selectedRTO ? [48, 48] : [4, 4],
+        maxZoom: selectedRTO ? FIT_MAX_ZOOM[detailLevel] : undefined,
+        ...(isInitialFit ? { animate: false } : {}),
       });
     };
 

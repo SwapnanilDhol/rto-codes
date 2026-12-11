@@ -35,6 +35,8 @@ export async function generateMetadata({ params }: BlogPostProps): Promise<Metad
     openGraph: {
       type: "article",
       url,
+      publishedTime: post.date,
+      modifiedTime: post.date,
       title: `${post.title} | RTO.codes`,
       description: post.description,
       siteName: siteConfig.name,
@@ -177,6 +179,8 @@ export default async function BlogPostPage({ params }: BlogPostProps) {
     "@type": "Article",
     headline: post.title,
     description: post.description,
+    datePublished: post.date,
+    dateModified: post.date,
     author: {
       "@type": "Organization",
       name: siteConfig.name,
@@ -236,7 +240,10 @@ export default async function BlogPostPage({ params }: BlogPostProps) {
             {post.intro}
           </p>
           <p className="mt-4 text-sm text-slate-400">
-            {post.readingTime} · {new Date(post.date).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+            {post.readingTime} ·{" "}
+            <time dateTime={post.date}>
+              {new Date(post.date).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}
+            </time>
           </p>
 
           {/* Stats Banner */}

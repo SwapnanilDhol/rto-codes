@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { stateTransportData, allIndianStatesTransport } from "@/data/state-transport-data";
-import { siteConfig } from "@/lib/site";
+import { siteConfig, siteStats } from "@/lib/site";
 import { getStateByCode, getStateUrl } from "@/lib/state-content";
 
 export const metadata: Metadata = {
@@ -98,6 +98,38 @@ export default function DataPage() {
             {statesWithData.length} Indian states. Data sourced from official state transport departments and the Ministry of Road Transport & Highways.
           </p>
         </div>
+
+        {/* Code dataset download. Plain <a> tags: these are files, not pages. */}
+        <section className="mt-8 rounded-[20px] border border-sky-200/80 bg-sky-50/60 p-5 dark:border-sky-400/20 dark:bg-sky-400/8">
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">Download the RTO code dataset</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
+            All {siteStats.totalCodes.toLocaleString("en-IN")} registration codes with their office or region and state,
+            last updated{" "}
+            <time dateTime={siteConfig.dataUpdated}>
+              {new Date(siteConfig.dataUpdated).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
+            </time>
+            .
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a
+              href="/data/codes.json"
+              className="rounded-full border border-slate-200/90 bg-white/80 px-4 py-2 text-sm font-medium transition hover:border-sky-300 hover:text-sky-700 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-sky-400/40 dark:hover:text-sky-300"
+            >
+              JSON
+            </a>
+            <a
+              href="/data/codes.csv"
+              className="rounded-full border border-slate-200/90 bg-white/80 px-4 py-2 text-sm font-medium transition hover:border-sky-300 hover:text-sky-700 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-sky-400/40 dark:hover:text-sky-300"
+            >
+              CSV
+            </a>
+          </div>
+        </section>
 
         {/* Coverage summary */}
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
