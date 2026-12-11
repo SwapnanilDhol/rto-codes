@@ -147,10 +147,10 @@ export const posts: Post[] = [
     stats: [
       { label: "Series", value: "Bharat" },
       { label: "Prefix", value: "BH" },
-      { label: "Format", value: "BH 00 XX 0000" },
+      { label: "Format", value: "YY BH 0000 XX" },
       { label: "Portable", value: "Interstate" },
     ],
-    plateFormat: "BH 00 XX 0000",
+    plateFormat: "22 BH 1234 AA",
     data: [
       {
         category: "Eligibility",
@@ -180,7 +180,7 @@ export const posts: Post[] = [
         title: "What makes the BH series different",
         body: [
           "A regular registration starts with a state prefix (DL, MH, KA) and narrows into a local office code. A BH plate is designed around interstate portability rather than a single state allocation.",
-          "The format: BH 00 XX 0000 — where XX is a series letter assigned centrally.",
+          "The format: YY BH 0000 XX — the year of first registration, the letters BH, a four-digit number, then one or two series letters, as in 22 BH 1234 AA.",
         ],
       },
       {
@@ -194,7 +194,7 @@ export const posts: Post[] = [
         title: "How to read a BH registration",
         body: [
           "The BH series should not be interpreted as a normal state code plus RTO office ladder. Treat it as a separate registration family.",
-          "The second block (00) is a sequential series number, not a state or district code.",
+          "The first two digits are the year of first registration, not a state or district code.",
         ],
       },
     ],
@@ -320,7 +320,7 @@ export const posts: Post[] = [
         category: "Special Series Variations",
         color: "violet",
         items: [
-          { label: "BH Series", value: "BH 00 XX 0000 (interstate portable)" },
+          { label: "BH Series", value: "YY BH 0000 XX (interstate portable)" },
           { label: "CG/DP", value: "Diplomatic vehicles" },
           { label: "WH", value: "West Bengal government" },
           { label: "OR", value: "Odisha (OR/OD dual usage)" },
@@ -401,7 +401,7 @@ export const posts: Post[] = [
         category: "Format Reference",
         color: "violet",
         items: [
-          { label: "BH 00 XX 0000", value: "Bharat Series" },
+          { label: "YY BH 0000 XX", value: "Bharat Series" },
           { label: "XX-TEMP-0000", value: "Temporary" },
           { label: "XX-TR-00000", value: "Trade" },
           { label: "CD 00 XXX 000", value: "Diplomatic Corps" },

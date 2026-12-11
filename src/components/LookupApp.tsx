@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { trackEvent } from "@/lib/analytics";
 import { siteStats } from "@/lib/site";
+import { getSearchNamesForCode } from "@/lib/places";
 import { getCodeUrl, getStateChipLabel, getStateNote, getStateUrl, WIKI_TITLE_MAP } from "@/lib/state-content";
 import { useTheme } from "@/components/ThemeProvider";
 import LookupUrlSync from "@/components/LookupUrlSync";
@@ -29,6 +30,8 @@ type CodeEntry = {
   district: string;
   rtoCode: string;
   alternateCodes: string[];
+  /** Other names to match in search: the city an office belongs to, renamed cities. */
+  searchNames: string[];
 };
 
 type StateLookup = {
@@ -82,7 +85,9 @@ function scoreEntry(entry: CodeEntry, normalizedQuery: string, plateCodeKey: str
   if (codeKeys.some((code) => code.startsWith(normalizedQuery))) return 80;
   if (name === normalizedQuery) return 70;
   if (name.startsWith(normalizedQuery)) return 60;
+  if (entry.searchNames.some((searchName) => searchName.startsWith(normalizedQuery))) return 50;
   if (name.includes(normalizedQuery)) return 40;
+  if (entry.searchNames.some((searchName) => searchName.includes(normalizedQuery))) return 30;
   if (codeKeys.some((code) => code.includes(normalizedQuery))) return 20;
   return 0;
 }
@@ -179,6 +184,7 @@ export default function LookupApp() {
           district: district.name.trim(),
           rtoCode: district.rtoCode,
           alternateCodes: district.alternateCodes ?? [],
+          searchNames: getSearchNamesForCode(district.rtoCode).map(normalizeValue),
         })),
       })),
     []

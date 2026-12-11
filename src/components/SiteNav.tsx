@@ -6,6 +6,8 @@ import { useTheme } from "@/components/ThemeProvider";
 const navLinks = [
   { href: "/", label: "Lookup" },
   { href: "/states", label: "States" },
+  { href: "/places", label: "Places" },
+  { href: "/decode", label: "Decode" },
   { href: "/data", label: "Data" },
   { href: "/blog", label: "Blog" },
 ];
@@ -23,24 +25,27 @@ export default function SiteNav() {
   return (
     <nav className={`flex h-[var(--site-nav-height)] w-full items-center justify-between border-b px-4 sm:px-6 ${navClass}`}>
       <div className="flex w-full items-center justify-between gap-2 sm:gap-6">
-        <Link href="/" className={`text-sm font-semibold tracking-tight ${brandClass}`}>
+        <Link href="/" className={`shrink-0 text-sm font-semibold tracking-tight ${brandClass}`}>
           RTO.codes
         </Link>
-        <div className="flex items-center gap-0.5 sm:gap-1">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`rounded-full px-2 py-1.5 text-sm font-medium transition sm:px-3 ${linkClass}`}
-            >
-              {link.label}
-            </Link>
-          ))}
+        <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
+          {/* Six links do not fit a phone, so the strip scrolls sideways there. */}
+          <div className="scrollbar-none flex min-w-0 items-center gap-0.5 overflow-x-auto pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] sm:gap-1 sm:pr-0 sm:[mask-image:none]">
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`shrink-0 rounded-full px-2 py-1.5 text-sm font-medium transition sm:px-3 ${linkClass}`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
           <button
             onClick={toggleTheme}
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             title={theme === "dark" ? "Light mode" : "Dark mode"}
-            className={`ml-1 rounded-full p-2 transition sm:ml-2 ${buttonClass}`}
+            className={`ml-1 shrink-0 rounded-full p-2 transition sm:ml-2 ${buttonClass}`}
           >
             {theme === "dark" ? (
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">

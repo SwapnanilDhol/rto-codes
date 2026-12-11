@@ -30,6 +30,14 @@ An Indian number plate such as "MH 12 AB 1234" starts with a two-letter state co
 
 Every code has its own page at ${url}/codes/{code} in lowercase, for example ${url}/codes/mh-12. Codes typed without the hyphen (${url}/codes/mh12) redirect to the same page.
 
+To look up by place instead, use ${url}/places/{place}, for example ${url}/places/mumbai. A place with one code redirects to that code's page; a place with several lists them all.
+
+## Tools
+
+- [Number plate decoder](${url}/decode): explains a full vehicle number, including BH series plates. A plate can be passed in the URL, for example ${url}/decode?plate=MH12AB1234
+- [Places index](${url}/places): every city, town and district in the dataset with its codes
+- [Interactive map lookup](${url}): browse codes by state on a map
+
 ## Data
 
 - [All codes as JSON](${url}/data/codes.json): every code with its office or region, state, alternate marks, and page URL
@@ -50,6 +58,7 @@ ${postLines.join("\n")}
 
 - Office and region names are as recorded in the ${siteConfig.name} dataset and may differ slightly from the official name of the registering authority.
 - Telangana plates carry either TG (new registrations since March 2024) or TS (older vehicles). Both marks point to the same offices; pages are listed under TS with TG as the alternate.
+- BH (Bharat) series plates are written year, BH, four digits, then one or two letters (22 BH 1234 AA) and carry no state or office code.
 - [All states](${url}/states) and the [interactive map lookup](${url}) cover the same data as the pages above.
 `;
 

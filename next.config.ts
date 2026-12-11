@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
     },
     {
       source: "/cities",
-      destination: "/states",
+      destination: "/places",
       permanent: true,
     },
   ],

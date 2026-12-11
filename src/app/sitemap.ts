@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { posts } from "@/data/posts";
 import { indiaStatesWithDistricts } from "@/data/districts";
 import { siteConfig } from "@/lib/site";
+import { getPlacesWithPages, getPlaceUrl } from "@/lib/places";
 import { getAllCodeRecords, getCodeSlug, getStateSlug } from "@/lib/state-content";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -23,6 +24,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${siteConfig.url}/states`,
       lastModified: dataUpdated,
       changeFrequency: "weekly" as const,
+      priority: 0.9,
+    },
+    {
+      url: `${siteConfig.url}/places`,
+      lastModified: dataUpdated,
+      changeFrequency: "weekly" as const,
+      priority: 0.9,
+    },
+    {
+      url: `${siteConfig.url}/decode`,
+      lastModified: dataUpdated,
+      changeFrequency: "monthly" as const,
       priority: 0.9,
     },
     {
@@ -48,6 +61,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: dataUpdated,
       changeFrequency: "monthly" as const,
       priority: 0.85,
+    })),
+    ...getPlacesWithPages().map((place) => ({
+      url: `${siteConfig.url}${getPlaceUrl(place)}`,
+      lastModified: dataUpdated,
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
     })),
     ...getAllCodeRecords().map(({ district }) => ({
       url: `${siteConfig.url}/codes/${getCodeSlug(district.rtoCode)}`,

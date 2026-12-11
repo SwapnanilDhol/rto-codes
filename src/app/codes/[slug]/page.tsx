@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import IndianPlate from "@/components/IndianPlate";
 import { getPostsByState } from "@/data/posts";
+import { getPlacesForCode, getPlaceUrl, hasPlacePage } from "@/lib/places";
 import { siteConfig } from "@/lib/site";
 import {
   findCodeRecord,
@@ -101,11 +102,26 @@ export default async function CodePage({ params }: CodePageProps) {
   const statePosts = getPostsByState(state.code);
   const path = getCodeUrl(district.rtoCode);
 
+  const places = getPlacesForCode(district.rtoCode);
+  const mainPlace = places[0] ?? null;
+  // Cities with several offices have a page that lists all of their codes.
+  const cityPlaces = places.filter(hasPlacePage);
+
   const faqs = [
     {
       question: `Which RTO is ${district.rtoCode}?`,
       answer: `${district.rtoCode} is the registration code listed for ${officeName} in ${state.name}.`,
     },
+    ...(mainPlace
+      ? [
+          {
+            question: `What is the RTO code for ${mainPlace.name}?`,
+            answer: hasPlacePage(mainPlace)
+              ? `${district.rtoCode} is one of ${mainPlace.entries.length} RTO codes listed for ${mainPlace.name}; this one is ${officeName}.`
+              : `The RTO code for ${mainPlace.name}, ${state.name} is ${district.rtoCode}.`,
+          },
+        ]
+      : []),
     {
       question: `Which state does a ${plateLead} number plate belong to?`,
       answer: `A number plate starting with ${plateLead} belongs to ${state.name}. ${state.code} is the state prefix and ${district.rtoCode.split("-")[1]} points to the ${officeName} registering authority.`,
@@ -229,8 +245,25 @@ export default async function CodePage({ params }: CodePageProps) {
               An example plate from this office. Only the first two parts, {plateLead}, identify where the vehicle was
               registered; the letters and digits after them are the individual series.
             </p>
+            <Link
+              href={`/decode?plate=${district.rtoCode.replace(/-/g, "")}PK1310`}
+              className="mt-3 inline-flex text-sm font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
+            >
+              Decode a full number plate
+            </Link>
           </div>
         </section>
+
+        {cityPlaces.length > 0 ? (
+          <div className="mt-6 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-slate-600 dark:text-slate-300">Part of</span>
+            {cityPlaces.map((place) => (
+              <Link key={place.slug} href={getPlaceUrl(place)} className={pillLinkClass}>
+                All {place.entries.length} {place.name} codes
+              </Link>
+            ))}
+          </div>
+        ) : null}
 
         {previous || next ? (
           <nav aria-label="Neighbouring codes" className="mt-6 grid gap-4 sm:grid-cols-2">
