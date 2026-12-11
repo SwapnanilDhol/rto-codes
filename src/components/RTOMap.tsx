@@ -1,10 +1,11 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef } from "react";
-import { GeoJSON, MapContainer, TileLayer, useMap } from "react-leaflet";
+import { GeoJSON, MapContainer, useMap } from "react-leaflet";
 import L, { LatLngBoundsExpression, Layer, LeafletMouseEvent } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { RTOFeature, RTOGeoJSON, RTOMultiPolygon } from "@/types/rto";
+import type { Feature } from "geojson";
+import { RTOFeature, RTOGeoJSON } from "@/types/rto";
 import { indiaStatesGeoJSON } from "@/data/loader";
 
 interface RTOMapProps {
@@ -25,27 +26,57 @@ const INDIA_BOUNDS: LatLngBoundsExpression = [
   [37.0, 97.0],
 ];
 
-function getBoundsFromFeature(feature: RTOFeature): LatLngBoundsExpression | null {
-  const { geometry } = feature;
+// Zoom ceilings when fitting a selection. The map is vector-only, so these just
+// stop tiny territories (Chandigarh, Lakshadweep) from filling the whole pane.
+const FIT_MAX_ZOOM = { state: 8, district: 10 } as const;
 
-  if (geometry.type === "Polygon") {
-    return geometry.coordinates[0].map(([lng, lat]) => [lat, lng] as [number, number]);
-  }
-
-  const multiPolygon = geometry as RTOMultiPolygon;
-  const primaryPolygon = multiPolygon.coordinates[0]?.[0];
-  if (!primaryPolygon) return null;
-  return primaryPolygon.map(([lng, lat]) => [lat, lng] as [number, number]);
+function getBoundsFromFeature(feature: RTOFeature): L.LatLngBounds | null {
+  // Covers every ring of every polygon, so multi-part states (Tamil Nadu,
+  // Gujarat, the island territories) frame as a whole rather than one islet.
+  const bounds = L.geoJSON(feature as Feature).getBounds();
+  return bounds.isValid() ? bounds : null;
 }
 
-function MapController({ selectedRTO }: { selectedRTO?: RTOFeature | null }) {
+function MapController({
+  selectedRTO,
+  detailLevel,
+}: {
+  selectedRTO?: RTOFeature | null;
+  detailLevel: "state" | "district";
+}) {
   const map = useMap();
   const hasFittedInitialBounds = useRef(false);
+
+  // Leaflet silently drops any view change requested while a zoom animation is
+  // in flight, which left a newly selected state highlighted but not framed.
+  // Track the animation and replay the latest request when it ends.
+  const isZoomAnimating = useRef(false);
+  const pendingFit = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const handleZoomAnim = () => {
+      isZoomAnimating.current = true;
+    };
+    const handleZoomEnd = () => {
+      isZoomAnimating.current = false;
+      const fit = pendingFit.current;
+      pendingFit.current = null;
+      fit?.();
+    };
+
+    map.on("zoomanim", handleZoomAnim);
+    map.on("zoomend", handleZoomEnd);
+    return () => {
+      map.off("zoomanim", handleZoomAnim);
+      map.off("zoomend", handleZoomEnd);
+    };
+  }, [map]);
 
   useEffect(() => {
     if (hasFittedInitialBounds.current) return;
     map.fitBounds(INDIA_BOUNDS, {
       padding: [4, 4],
+      animate: false,
     });
     hasFittedInitialBounds.current = true;
   }, [map]);
@@ -56,12 +87,20 @@ function MapController({ selectedRTO }: { selectedRTO?: RTOFeature | null }) {
     const bounds = getBoundsFromFeature(selectedRTO);
     if (!bounds) return;
 
-    map.stop();
-    map.fitBounds(bounds, {
-      padding: [48, 48],
-      maxZoom: 6,
-    });
-  }, [map, selectedRTO]);
+    const fit = () => {
+      map.stop();
+      map.fitBounds(bounds, {
+        padding: [48, 48],
+        maxZoom: FIT_MAX_ZOOM[detailLevel],
+      });
+    };
+
+    if (isZoomAnimating.current) {
+      pendingFit.current = fit;
+    } else {
+      fit();
+    }
+  }, [detailLevel, map, selectedRTO]);
 
   return null;
 }
@@ -75,67 +114,76 @@ function RTOMap({
   theme = "dark",
   detailLevel = "state",
 }: RTOMapProps) {
-  const tileUrl =
-    theme === "dark"
-      ? "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png"
-      : "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png";
-
   const geoJsonRef = useRef<L.GeoJSON | null>(null);
   const selectedFeatureIdRef = useRef<string | null>(selectedRTO?.properties.id ?? null);
 
-  const featureStyle = useMemo(
-    () => ({
-      base:
-        theme === "dark"
-          ? {
-              color: detailLevel === "district" ? "#64748b" : "#475569",
-              weight: detailLevel === "district" ? 1.25 : 1,
-              opacity: detailLevel === "district" ? 0.9 : 0.76,
-              fillColor: "#0b1220",
-              fillOpacity: detailLevel === "district" ? 0.24 : 0.34,
-            }
-          : {
-              color: detailLevel === "district" ? "#64748b" : "#cbd5e1",
-              weight: detailLevel === "district" ? 1.5 : 1,
-              opacity: detailLevel === "district" ? 1 : 0.86,
-              fillColor: "#eef2f7",
-              fillOpacity: detailLevel === "district" ? 0.22 : 0.58,
-            },
-      hover:
-        theme === "dark"
-          ? {
-              color: "#93c5fd",
-              weight: detailLevel === "district" ? 1.8 : 1.4,
-              opacity: 0.96,
-              fillColor: "#2563eb",
-              fillOpacity: detailLevel === "district" ? 0.26 : 0.2,
-            }
-          : {
-              color: "#2563eb",
-              weight: detailLevel === "district" ? 2 : 1.4,
-              opacity: 0.98,
-              fillColor: "#60a5fa",
-              fillOpacity: detailLevel === "district" ? 0.16 : 0.16,
-            },
-      selected:
-        theme === "dark"
-          ? {
-              color: "#dbeafe",
-              weight: detailLevel === "district" ? 2.2 : 1.8,
-              opacity: 0.98,
-              fillColor: "#1d4ed8",
-              fillOpacity: detailLevel === "district" ? 0.32 : 0.28,
-            }
-          : {
-              color: "#1e3a8a",
-              weight: detailLevel === "district" ? 2.4 : 1.8,
-              opacity: 0.98,
-              fillColor: "#3b82f6",
-              fillOpacity: detailLevel === "district" ? 0.14 : 0.18,
-            },
-    }),
-    [detailLevel, theme]
-  );
+  // There is no raster basemap: the page background is the sea and these fills
+  // are the land, so base fills are opaque.
+  const featureStyle = useMemo(() => {
+    const isDistrict = detailLevel === "district";
+
+    return theme === "dark"
+      ? {
+          backdrop: {
+            color: "#1e293b",
+            weight: 1,
+            opacity: 1,
+            fillColor: "#0a1324",
+            fillOpacity: 1,
+          },
+          base: {
+            color: isDistrict ? "#64748b" : "#3f4d66",
+            weight: isDistrict ? 1.25 : 1,
+            opacity: 1,
+            fillColor: isDistrict ? "#16233d" : "#101b31",
+            fillOpacity: 1,
+          },
+          hover: {
+            color: "#93c5fd",
+            weight: isDistrict ? 1.8 : 1.4,
+            opacity: 1,
+            fillColor: "#1b2d55",
+            fillOpacity: 1,
+          },
+          selected: {
+            color: "#dbeafe",
+            weight: isDistrict ? 2.2 : 1.8,
+            opacity: 1,
+            fillColor: "#1e3f8f",
+            fillOpacity: 1,
+          },
+        }
+      : {
+          backdrop: {
+            color: "#cbd5e1",
+            weight: 1,
+            opacity: 1,
+            fillColor: "#f1f5f9",
+            fillOpacity: 1,
+          },
+          base: {
+            color: isDistrict ? "#64748b" : "#94a3b8",
+            weight: isDistrict ? 1.5 : 1,
+            opacity: 1,
+            fillColor: "#ffffff",
+            fillOpacity: 1,
+          },
+          hover: {
+            color: "#2563eb",
+            weight: isDistrict ? 2 : 1.4,
+            opacity: 1,
+            fillColor: "#dbeafe",
+            fillOpacity: 1,
+          },
+          selected: {
+            color: "#1e3a8a",
+            weight: isDistrict ? 2.4 : 1.8,
+            opacity: 1,
+            fillColor: "#93c5fd",
+            fillOpacity: 1,
+          },
+        };
+  }, [detailLevel, theme]);
 
   const getFeatureStyle = (feature: RTOFeature, isHovered = false, isSelected = false) => {
     if (isSelected) return featureStyle.selected;
@@ -207,23 +255,25 @@ function RTOMap({
       className="h-full w-full"
       zoom={5}
       center={[22.5, 79]}
+      minZoom={3}
+      maxZoom={11}
+      zoomSnap={0.25}
       scrollWheelZoom
       zoomControl
       maxBounds={INDIA_BOUNDS}
       maxBoundsViscosity={1}
       style={{ minHeight: "100%", minWidth: "100%" }}
     >
-      <TileLayer
-        key={theme}
-        attribution=""
-        url={tileUrl}
-        subdomains="abcd"
-        maxZoom={19}
-        noWrap
-        keepBuffer={2}
-        updateWhenIdle
-      />
-      <MapController selectedRTO={selectedRTO} />
+      <MapController selectedRTO={selectedRTO} detailLevel={detailLevel} />
+      {detailLevel === "district" ? (
+        // Keeps the rest of India visible behind a state's district layer.
+        <GeoJSON
+          key={`backdrop-${theme}`}
+          data={indiaStatesGeoJSON}
+          interactive={false}
+          style={featureStyle.backdrop}
+        />
+      ) : null}
       <GeoJSON
         ref={geoJsonRef}
         key={`${theme}-${detailLevel}`}

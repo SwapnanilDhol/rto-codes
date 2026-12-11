@@ -11,7 +11,8 @@
   --background: #fafafa;
   --foreground: #09090b;
   --panel: rgba(255, 255, 255, 0.06);
-  --leaflet-map-bg: #eff6ff;
+  --leaflet-map-bg: #dbe7f5;
+  --site-nav-height: 57px;
   --font-geist-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-geist-mono: "SFMono-Regular", ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace;
 }
@@ -38,7 +39,8 @@ body {
   box-sizing: border-box;
 }
 
-.leaflet-container {
+/* Doubled class: leaflet.css loads later and sets its own grey background. */
+.leaflet-container.leaflet-container {
   width: 100%;
   height: 100%;
   z-index: 1;
@@ -46,15 +48,8 @@ body {
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
 }
 
-.dark .leaflet-container,
-.dark .leaflet-pane,
-.dark .leaflet-tile-pane,
-.dark .leaflet-map-pane {
+.dark .leaflet-container {
   background: #020617;
-}
-
-.leaflet-tile-pane {
-  background: transparent;
 }
 
 .leaflet-control-zoom {
@@ -124,9 +119,4 @@ body {
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background: rgb(82 82 91);
-}
-
-.leaflet-tile-container img {
-  opacity: 1;
-  transition: none;
 }

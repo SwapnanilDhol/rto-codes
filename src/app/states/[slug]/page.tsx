@@ -61,7 +61,6 @@ export default async function StatePage({ params }: StatePageProps) {
   if (!state) notFound();
 
   const note = getStateNote({ code: state.code, name: state.name, entries: state.districts });
-  const sampleCodes = state.districts.slice(0, 8);
   const statePosts = getPostsByState(state.code);
   const stateRule = getPostsByState(state.code).find((p) => p.category === "state-rule") ?? null;
   const wikiUrl = `https://en.wikipedia.org/wiki/${
@@ -153,7 +152,7 @@ export default async function StatePage({ params }: StatePageProps) {
               {state.name} RTO codes
             </h1>
             <p className="mt-5 text-base leading-8 text-slate-600 dark:text-slate-300">
-              Browse the {state.code} registration ladder for {state.name}, including office counts, sample code blocks,
+              Browse the {state.code} registration ladder for {state.name}: every code in the dataset, office counts,
               and state-specific notes that help explain how the number plate family is structured.
             </p>
 
@@ -219,31 +218,37 @@ export default async function StatePage({ params }: StatePageProps) {
 
         <section className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="rounded-[28px] border border-slate-200/80 bg-white/72 p-7 dark:border-white/10 dark:bg-white/[0.04]">
-            <h2 className="text-2xl font-semibold tracking-[-0.03em]">Sample codes in {state.name}</h2>
+            <h2 className="text-2xl font-semibold tracking-[-0.03em]">
+              All {state.districts.length} RTO codes in {state.name}
+            </h2>
             <p className="mt-3 text-[15px] leading-8 text-slate-600 dark:text-slate-300">
-              These sample entries help users understand how the {state.code} registration family begins before they
-              move into the full lookup.
+              Every {state.code} code in the dataset, in number order. Open a code for its plate format and
+              neighbouring offices.
             </p>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {sampleCodes.map((entry) => (
-                <Link
-                  key={entry.id}
-                  href={getCodeUrl(entry.rtoCode)}
-                  className="rounded-[20px] border border-slate-200/80 bg-white/80 p-4 dark:border-white/10 dark:bg-white/[0.03]"
-                >
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-500">
-                    {entry.rtoCode}
-                  </p>
-                  <p className="mt-2 text-base font-semibold tracking-[-0.02em]">
-                    {entry.name.trim()}
-                  </p>
-                </Link>
+            <ul className="mt-5 grid gap-2 sm:grid-cols-2">
+              {state.districts.map((entry) => (
+                <li key={entry.id}>
+                  <Link
+                    href={getCodeUrl(entry.rtoCode)}
+                    className="flex items-baseline gap-3 rounded-[16px] border border-slate-200/80 bg-white/80 px-4 py-2.5 transition duration-200 hover:border-sky-300 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-sky-400/40"
+                  >
+                    <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.16em] text-sky-600 dark:text-sky-400">
+                      {entry.rtoCode}
+                    </span>
+                    <span className="min-w-0 truncate text-sm font-medium">{entry.name.trim()}</span>
+                    {entry.alternateCodes?.length ? (
+                      <span className="ml-auto shrink-0 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+                        {entry.alternateCodes.join(", ")}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
 
-          <div className="grid gap-6">
+          <div className="grid gap-6 self-start">
             {statePosts.length > 0 ? (
               <div className="rounded-[28px] border border-slate-200/80 bg-white/72 p-7 dark:border-white/10 dark:bg-white/[0.04]">
                 <h2 className="text-xl font-semibold tracking-[-0.03em]">Blog posts for {state.name}</h2>
@@ -292,9 +297,9 @@ export default async function StatePage({ params }: StatePageProps) {
           <h2 className="text-2xl font-semibold tracking-[-0.03em]">How to use this state page</h2>
           <div className="mt-4 grid gap-4">
             <p className="text-[15px] leading-8 text-slate-600 dark:text-slate-300">
-              Start with the state prefix and sample code list to understand how the registration family is structured.
-              Then move to the exact code page if you already know the office number, or use the related blog posts if the
-              question is about format, HSRP, or a state-specific rule change.
+              Start with the state prefix, then find the office number in the full code list above. Each code opens its
+              own page with the plate format and neighbouring offices; the related blog posts cover format, HSRP, and
+              state-specific rule changes.
             </p>
             <p className="text-[15px] leading-8 text-slate-600 dark:text-slate-300">
               The yellow note on this page highlights the detail most likely to confuse users in that state, such as a

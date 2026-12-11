@@ -103,6 +103,32 @@ export function getCodeBySlug(slug: string): CodeRecord | null {
   return null;
 }
 
+function normalizeCodeKey(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * Loose lookup for hand-typed or legacy inputs: ignores case and separators
+ * ("MH12", "mh 12") and also matches alternate marks such as TG-07 for TS-07.
+ */
+export function findCodeRecord(input: string): CodeRecord | null {
+  const key = normalizeCodeKey(input);
+  if (!key) return null;
+
+  for (const state of indiaStatesWithDistricts) {
+    const district = state.districts.find(
+      (entry) =>
+        normalizeCodeKey(entry.rtoCode) === key ||
+        (entry.alternateCodes ?? []).some((code) => normalizeCodeKey(code) === key)
+    );
+    if (district) {
+      return { state, district };
+    }
+  }
+
+  return null;
+}
+
 export function getStateNote(state: { code: string; name: string; entries: { length: number } } | undefined): StateNote | null {
   if (!state) return null;
 

@@ -27,17 +27,17 @@ export default function SiteNav() {
       : "text-slate-700 hover:bg-slate-100 hover:text-slate-950";
 
   return (
-    <nav className={`flex w-full items-center justify-between border-b px-6 py-3 ${navClass}`}>
-      <div className="flex w-full items-center justify-between gap-6">
+    <nav className={`flex h-[var(--site-nav-height)] w-full items-center justify-between border-b px-4 sm:px-6 ${navClass}`}>
+      <div className="flex w-full items-center justify-between gap-2 sm:gap-6">
         <Link href="/" className={`text-sm font-semibold tracking-tight ${brandClass}`}>
           RTO.codes
         </Link>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5 sm:gap-1">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${linkClass}`}
+              className={`rounded-full px-2 py-1.5 text-sm font-medium transition sm:px-3 ${linkClass}`}
             >
               {link.label}
             </Link>
@@ -46,7 +46,7 @@ export default function SiteNav() {
             onClick={toggleTheme}
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             title={theme === "dark" ? "Light mode" : "Dark mode"}
-            className={`ml-2 rounded-full p-2 transition ${buttonClass}`}
+            className={`ml-1 rounded-full p-2 transition sm:ml-2 ${buttonClass}`}
           >
             {theme === "dark" ? (
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">

@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { trackEvent } from "@/lib/analytics";
 import { siteConfig, siteStats } from "@/lib/site";
-import { getStateChipLabel, getStateNote, getStateUrl, WIKI_TITLE_MAP } from "@/lib/state-content";
+import { getCodeUrl, getStateChipLabel, getStateNote, getStateUrl, WIKI_TITLE_MAP } from "@/lib/state-content";
 import { useTheme } from "@/components/ThemeProvider";
 import IndianPlate from "@/components/IndianPlate";
 import { featuredPosts, getPostsByState } from "@/data/posts";
@@ -20,6 +20,7 @@ const RTOMap = dynamic(() => import("@/components/RTOMap"), {
 });
 
 const POPULAR_STATE_CODES = ["MH", "DL", "KA", "TN", "TS", "GJ", "UP", "WB"];
+const MAX_CODE_RESULTS = 40;
 
 type CodeEntry = {
   id: string;
@@ -32,6 +33,12 @@ type StateLookup = {
   code: string;
   name: string;
   entries: CodeEntry[];
+};
+
+type CodeMatch = {
+  state: StateLookup;
+  entry: CodeEntry;
+  score: number;
 };
 
 type WikiSummary = {
@@ -51,6 +58,39 @@ type HoverOverlayState = {
 
 function normalizeValue(value: string) {
   return value.toLowerCase().replace(/[\s-]/g, "");
+}
+
+/**
+ * A full or partial number plate ("MH12AB1234", "DL 4C AF 1234") starts with
+ * the office code. Returns that code in normalized form ("mh12", "dl04").
+ */
+function getPlateCodeKey(normalizedQuery: string) {
+  const match = normalizedQuery.match(/^([a-z]{2})(\d{1,2})[a-z]/);
+  if (!match) return null;
+  return `${match[1]}${match[2].padStart(2, "0")}`;
+}
+
+/** Relevance of a code entry for a query; 0 means no match. */
+function scoreEntry(entry: CodeEntry, normalizedQuery: string, plateCodeKey: string | null) {
+  const codeKeys = [entry.rtoCode, ...entry.alternateCodes].map(normalizeValue);
+  const name = normalizeValue(entry.district);
+
+  if (codeKeys.includes(normalizedQuery)) return 100;
+  if (plateCodeKey && codeKeys.includes(plateCodeKey)) return 100;
+  if (codeKeys.some((code) => code.startsWith(normalizedQuery))) return 80;
+  if (name === normalizedQuery) return 70;
+  if (name.startsWith(normalizedQuery)) return 60;
+  if (name.includes(normalizedQuery)) return 40;
+  if (codeKeys.some((code) => code.includes(normalizedQuery))) return 20;
+  return 0;
+}
+
+function stateMatchesQuery(state: StateLookup, normalizedQuery: string) {
+  const codes = state.code === "TS" ? ["ts", "tg"] : [normalizeValue(state.code)];
+  return (
+    normalizeValue(state.name).includes(normalizedQuery) ||
+    codes.some((code) => code.includes(normalizedQuery))
+  );
 }
 
 function normalizeDistrictLabel(value: string) {
@@ -150,26 +190,24 @@ export default function Home() {
     if (!query.trim()) return states;
     const normalizedQuery = normalizeValue(query);
 
-    return states.filter((state) => {
-      if (
-        normalizeValue(state.name).includes(normalizedQuery) ||
-        normalizeValue(state.code).includes(normalizedQuery)
-      ) {
-        return true;
+    return states.filter((state) => stateMatchesQuery(state, normalizedQuery));
+  }, [query, states]);
+
+  const codeMatches = useMemo<CodeMatch[]>(() => {
+    const normalizedQuery = normalizeValue(query);
+    if (!normalizedQuery) return [];
+    const plateCodeKey = getPlateCodeKey(normalizedQuery);
+
+    const matches: CodeMatch[] = [];
+    for (const state of states) {
+      for (const entry of state.entries) {
+        const score = scoreEntry(entry, normalizedQuery, plateCodeKey);
+        if (score > 0) matches.push({ state, entry, score });
       }
+    }
 
-      return state.entries.some((entry) => {
-        const alternateMatch = entry.alternateCodes.some((code) =>
-          normalizeValue(code).includes(normalizedQuery)
-        );
-
-        return (
-          normalizeValue(entry.district).includes(normalizedQuery) ||
-          normalizeValue(entry.rtoCode).includes(normalizedQuery) ||
-          alternateMatch
-        );
-      });
-    });
+    // Stable sort: ties keep the dataset's state and code order.
+    return matches.sort((a, b) => b.score - a.score);
   }, [query, states]);
 
   const selectedState = selectedStateCode ? stateByCode.get(selectedStateCode) ?? null : null;
@@ -194,16 +232,16 @@ export default function Home() {
       }
 
       if (districtModeStateCode === "TS") {
-        const module = await import("@/data/telangana-loader");
+        const loaded = await import("@/data/telangana-loader");
         if (!cancelled) {
-          setDistrictSourceFeatures(module.telanganaDistrictsGeoJSON.features);
+          setDistrictSourceFeatures(loaded.telanganaDistrictsGeoJSON.features);
         }
         return;
       }
 
-      const module = await import("@/data/up-loader");
+      const loaded = await import("@/data/up-loader");
       if (!cancelled) {
-        setDistrictSourceFeatures(module.upDistrictsGeoJSON.features);
+        setDistrictSourceFeatures(loaded.upDistrictsGeoJSON.features);
       }
     }
 
@@ -285,19 +323,10 @@ export default function Home() {
     if (!query.trim()) return entries;
 
     const normalizedQuery = normalizeValue(query);
-    return entries.filter((entry) => {
-      const alternateMatch = entry.alternateCodes.some((code) =>
-        normalizeValue(code).includes(normalizedQuery)
-      );
+    if (!normalizedQuery || stateMatchesQuery(selectedState, normalizedQuery)) return entries;
 
-      return (
-        normalizeValue(entry.district).includes(normalizedQuery) ||
-        normalizeValue(entry.rtoCode).includes(normalizedQuery) ||
-        alternateMatch ||
-        normalizeValue(selectedState.name).includes(normalizedQuery) ||
-        normalizeValue(selectedState.code).includes(normalizedQuery)
-      );
-    });
+    const plateCodeKey = getPlateCodeKey(normalizedQuery);
+    return entries.filter((entry) => scoreEntry(entry, normalizedQuery, plateCodeKey) > 0);
   }, [districtModeStateCode, isDistrictMode, query, selectedDistrictFeature, selectedState]);
 
   const selectedFeature = useMemo(
@@ -422,17 +451,25 @@ export default function Home() {
     trackEvent("select_state", { state_code: stateCode });
   }, []);
 
+  const handleCodeSelect = useCallback((state: StateLookup, entry: CodeEntry) => {
+    // Keep the code as the query so the state view opens filtered to it.
+    lastTrackedSearchRef.current = entry.rtoCode.toLowerCase();
+    setSidebarDirection(1);
+    setSelectedStateCode(state.code);
+    setSelectedDistrictId(null);
+    setQuery(entry.rtoCode);
+    setSidebarView("details");
+    trackEvent("select_code", { state_code: state.code, rto_code: entry.rtoCode });
+  }, []);
+
   const handleMapSelect = useCallback(
     (feature: RTOFeature | null) => {
       if (!feature) return;
 
-      if (
-        isDistrictMode &&
-        feature.properties.censusCode
-      ) {
+      if (districtById.has(feature.properties.id)) {
         setSelectedDistrictId(feature.properties.id);
         trackEvent("select_district", {
-          state_code: districtModeStateCode,
+          state_code: districtModeStateCode ?? undefined,
           district_name: feature.properties.name,
         });
         return;
@@ -441,7 +478,7 @@ export default function Home() {
       if (!feature.properties.code) return;
       handleStateSelect(feature.properties.code);
     },
-    [districtModeStateCode, handleStateSelect, isDistrictMode]
+    [districtById, districtModeStateCode, handleStateSelect]
   );
 
   const handleMapHover = useCallback((feature: RTOFeature | null, pointer?: { x: number; y: number }) => {
@@ -458,16 +495,18 @@ export default function Home() {
       window.innerHeight - tooltipHeight - 16
     );
 
+    const isDistrictFeature = districtById.has(feature.properties.id);
+
     setHoveredState({
       title: feature.properties.name,
       subtitle:
-        districtMapReady && feature.properties.censusCode
+        isDistrictFeature
           ? `${selectedState?.name} district - tap to zoom`
           : `${feature.properties.code === "TS" ? "TG / TS" : feature.properties.code} • ${
               stateByCode.get(feature.properties.code ?? "")?.entries.length ?? 0
             } codes`,
       codes:
-        districtMapReady && feature.properties.censusCode
+        isDistrictFeature
           ? getDistrictEntries(feature.properties.name)
               .flatMap((entry) => [entry.rtoCode, ...entry.alternateCodes])
               .slice(0, 6)
@@ -475,7 +514,7 @@ export default function Home() {
       x: clampedX,
       y: clampedY,
     });
-  }, [districtMapReady, getDistrictEntries, selectedState?.name, stateByCode]);
+  }, [districtById, getDistrictEntries, selectedState?.name, stateByCode]);
 
   const shellClass =
     theme === "dark"
@@ -570,14 +609,14 @@ export default function Home() {
   };
 
   return (
-    <div className={`h-screen overflow-hidden ${shellClass}`}>
+    <div className={`h-[calc(100dvh-var(--site-nav-height))] overflow-hidden ${shellClass}`}>
       <script
         type="application/ld+json"
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[390px_minmax(0,1fr)]">
-        <aside className={`relative z-10 flex h-full min-h-0 flex-col border-r ${panelClass}`}>
+      <div className="grid h-full min-h-0 grid-cols-1 grid-rows-[38dvh_minmax(0,1fr)] lg:grid-cols-[390px_minmax(0,1fr)] lg:grid-rows-1">
+        <aside className={`relative z-10 flex h-full min-h-0 flex-col border-t lg:border-t-0 lg:border-r ${panelClass}`}>
           <div className={`border-b px-4 py-4 ${sectionBorderClass}`}>
             <div className={`flex items-center gap-3 rounded-[18px] border px-4 py-3 ${searchClass}`}>
               <svg
@@ -673,36 +712,82 @@ export default function Home() {
                 >
                   {isSearching ? (
                     <>
-                      <p className={`px-1 pb-2 text-[10px] font-semibold uppercase tracking-[0.24em] ${mutedLabelClass}`}>
-                        Search results
-                      </p>
                       {filteredStates.length > 0 ? (
-                        <div className="space-y-2">
-                          {filteredStates.map((state) => (
-                            <button
-                              key={state.code}
-                              onClick={() => handleStateSelect(state.code)}
-                              className={`cursor-pointer w-full rounded-[18px] border px-4 py-3 text-left transition duration-200 ${
-                                selectedState?.code === state.code ? selectedClass : idleClass
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-3">
-                                <div className="min-w-0">
-                                  <p className={`text-[11px] font-semibold uppercase tracking-[0.22em] ${mutedLabelClass}`}>
-                                    {state.code === "TS" ? "TS / TG" : state.code}
-                                  </p>
-                                  <p className="mt-1 truncate text-sm font-medium">{state.name}</p>
+                        <section>
+                          <p className={`px-1 pb-2 text-[10px] font-semibold uppercase tracking-[0.24em] ${mutedLabelClass}`}>
+                            States
+                          </p>
+                          <div className="space-y-2">
+                            {filteredStates.map((state) => (
+                              <button
+                                key={state.code}
+                                onClick={() => handleStateSelect(state.code)}
+                                className={`cursor-pointer w-full rounded-[18px] border px-4 py-3 text-left transition duration-200 ${
+                                  selectedState?.code === state.code ? selectedClass : idleClass
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <p className={`text-[11px] font-semibold uppercase tracking-[0.22em] ${mutedLabelClass}`}>
+                                      {state.code === "TS" ? "TS / TG" : state.code}
+                                    </p>
+                                    <p className="mt-1 truncate text-sm font-medium">{state.name}</p>
+                                  </div>
+                                  <span className={`text-xs ${mutedLabelClass}`}>{state.entries.length}</span>
                                 </div>
-                                <span className={`text-xs ${mutedLabelClass}`}>{state.entries.length}</span>
-                              </div>
-                            </button>
-                          ))}
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      ) : null}
+
+                      {codeMatches.length > 0 ? (
+                        <section className={filteredStates.length > 0 ? "mt-5" : ""}>
+                          <div className="flex items-center justify-between gap-3 px-1 pb-2">
+                            <p className={`text-[10px] font-semibold uppercase tracking-[0.24em] ${mutedLabelClass}`}>
+                              Codes
+                            </p>
+                            <span className={`text-xs font-medium ${mutedTextClass}`}>{codeMatches.length}</span>
+                          </div>
+                          <div className="space-y-2">
+                            {codeMatches.slice(0, MAX_CODE_RESULTS).map(({ state, entry }) => (
+                              <button
+                                key={entry.id}
+                                type="button"
+                                onClick={() => handleCodeSelect(state, entry)}
+                                className={`cursor-pointer w-full rounded-[18px] border px-4 py-3 text-left transition duration-200 ${idleClass}`}
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-500">
+                                      {[entry.rtoCode, ...entry.alternateCodes].join(" / ")}
+                                    </p>
+                                    <p className="mt-1 truncate text-[15px] font-semibold tracking-[-0.01em]">
+                                      {entry.district}
+                                    </p>
+                                  </div>
+                                  <span className={`shrink-0 pt-0.5 text-right text-xs ${mutedTextClass}`}>
+                                    {state.name}
+                                  </span>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                          {codeMatches.length > MAX_CODE_RESULTS ? (
+                            <p className={`px-1 pt-2 text-xs leading-5 ${mutedTextClass}`}>
+                              Showing the first {MAX_CODE_RESULTS} of {codeMatches.length}. Keep typing to narrow it
+                              down.
+                            </p>
+                          ) : null}
+                        </section>
+                      ) : null}
+
+                      {codeMatches.length === 0 && filteredStates.length === 0 ? (
+                        <div className={`rounded-[16px] border px-3 py-3 text-sm leading-6 ${cardClass}`}>
+                          No code, office, or state matches &ldquo;{query.trim()}&rdquo;. Try a code like MH-12, a
+                          place like Pune, or a full plate number.
                         </div>
-                      ) : (
-                        <div className={`rounded-[16px] border px-3 py-3 text-sm ${cardClass}`}>
-                          No results found.
-                        </div>
-                      )}
+                      ) : null}
                     </>
                   ) : (
                     <>
@@ -1072,21 +1157,10 @@ export default function Home() {
                       <span className={`text-xs font-medium ${mutedTextClass}`}>{filteredEntries.length}</span>
                     </div>
                     <div className="grid gap-2">
-                      {filteredEntries.map((entry) => (
-                        <button
-                          key={entry.id}
-                          type="button"
-                          onClick={() => {
-                            if (isDistrictMode) {
-                              handleDistrictEntrySelect(entry.district);
-                            }
-                          }}
-                          className={`w-full rounded-[16px] border px-3 py-2.5 text-left ${
-                            isDistrictMode ? `cursor-pointer transition duration-200 ${idleClass}` : cardClass
-                          }`}
-                        >
+                      {filteredEntries.map((entry) => {
+                        const entryBody = (
                           <div className="flex items-start justify-between gap-3">
-                            <div>
+                            <div className="min-w-0">
                               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-500">
                                 {entry.rtoCode}
                               </p>
@@ -1111,8 +1185,51 @@ export default function Home() {
                               </div>
                             ) : null}
                           </div>
-                        </button>
-                      ))}
+                        );
+                        const openIcon = (
+                          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5l7 7-7 7" />
+                          </svg>
+                        );
+
+                        // District states: the row selects the district on the map and a
+                        // separate arrow opens the code page. Elsewhere the whole row is the link.
+                        return isDistrictMode ? (
+                          <div
+                            key={entry.id}
+                            className={`flex items-stretch rounded-[16px] border transition duration-200 ${idleClass}`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleDistrictEntrySelect(entry.district)}
+                              className="min-w-0 flex-1 cursor-pointer rounded-l-[16px] px-3 py-2.5 text-left"
+                            >
+                              {entryBody}
+                            </button>
+                            <Link
+                              href={getCodeUrl(entry.rtoCode)}
+                              aria-label={`Open the ${entry.rtoCode} page`}
+                              title={`Open the ${entry.rtoCode} page`}
+                              className={`flex shrink-0 items-center rounded-r-[16px] border-l px-3 transition ${sectionBorderClass} ${
+                                theme === "dark"
+                                  ? "text-slate-400 hover:text-sky-300"
+                                  : "text-slate-500 hover:text-sky-700"
+                              }`}
+                            >
+                              {openIcon}
+                            </Link>
+                          </div>
+                        ) : (
+                          <Link
+                            key={entry.id}
+                            href={getCodeUrl(entry.rtoCode)}
+                            className={`flex items-center gap-3 rounded-[16px] border px-3 py-2.5 transition duration-200 ${idleClass}`}
+                          >
+                            <div className="min-w-0 flex-1">{entryBody}</div>
+                            <span className={`shrink-0 ${mutedLabelClass}`}>{openIcon}</span>
+                          </Link>
+                        );
+                      })}
                     </div>
                     {filteredEntries.length === 0 ? (
                       <div className={`mt-2 rounded-[16px] border px-3 py-3 text-sm ${cardClass}`}>
@@ -1126,7 +1243,7 @@ export default function Home() {
           </div>
         </aside>
 
-        <main className={`relative h-full ${theme === "dark" ? "bg-[#020617]" : "bg-slate-100"}`}>
+        <main className={`relative order-first h-full min-h-0 lg:order-none ${theme === "dark" ? "bg-[#020617]" : "bg-slate-100"}`}>
           <RTOMap
             data={activeMapData}
             selectedRTO={selectedMapFeature}
