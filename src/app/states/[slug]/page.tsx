@@ -214,7 +214,7 @@ export default async function StatePage({ params }: StatePageProps) {
           </section>
         ) : null}
 
-        <TransportStats stateCode={state.code} stateName={state.name} />
+        <TransportStats stateCode={state.code} />
 
         <section className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="rounded-[28px] border border-slate-200/80 bg-white/72 p-7 dark:border-white/10 dark:bg-white/[0.04]">

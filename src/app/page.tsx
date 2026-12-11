@@ -161,8 +161,7 @@ export default function Home() {
   const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
   const [sidebarView, setSidebarView] = useState<"browse" | "details">("browse");
   const [sidebarDirection, setSidebarDirection] = useState<1 | -1>(1);
-  const [wikiSummary, setWikiSummary] = useState<WikiSummary | null>(null);
-  const [wikiLoading, setWikiLoading] = useState(false);
+  const [wikiResult, setWikiResult] = useState<{ code: string; summary: WikiSummary } | null>(null);
   const [hoveredState, setHoveredState] = useState<HoverOverlayState | null>(null);
   const [districtSourceFeatures, setDistrictSourceFeatures] = useState<RTOFeature[]>([]);
 
@@ -369,12 +368,14 @@ export default function Home() {
     [filteredStates]
   );
 
+  // The summary is stored with the state it belongs to, so a stale one is
+  // never shown while the next state's summary is loading.
+  const wikiSummary =
+    selectedState && wikiResult?.code === selectedState.code ? wikiResult.summary : null;
+  const wikiLoading = !!selectedState && wikiResult?.code !== selectedState.code;
+
   useEffect(() => {
-    if (!selectedState) {
-      setWikiSummary(null);
-      setWikiLoading(false);
-      return;
-    }
+    if (!selectedState) return;
 
     const stateSnapshot = selectedState;
     const wikiTitle =
@@ -382,7 +383,6 @@ export default function Home() {
     const controller = new AbortController();
 
     async function loadWikiSummary() {
-      setWikiLoading(true);
       try {
         const response = await fetch(
           `https://en.wikipedia.org/api/rest_v1/page/summary/${wikiTitle}`,
@@ -391,22 +391,26 @@ export default function Home() {
         if (!response.ok) throw new Error("Wikipedia fetch failed");
 
         const payload = await response.json();
-        setWikiSummary({
-          title: payload.title ?? stateSnapshot.name,
-          description: payload.description,
-          extract: payload.extract,
-          thumbnailUrl: payload.thumbnail?.source,
+        setWikiResult({
+          code: stateSnapshot.code,
+          summary: {
+            title: payload.title ?? stateSnapshot.name,
+            description: payload.description,
+            extract: payload.extract,
+            thumbnailUrl: payload.thumbnail?.source,
+          },
         });
       } catch {
         if (!controller.signal.aborted) {
-          setWikiSummary({
-            title: stateSnapshot.name,
-            description: "State or union territory in India",
-            extract: `${stateSnapshot.name} has ${stateSnapshot.entries.length} registration codes in the current dataset.`,
+          setWikiResult({
+            code: stateSnapshot.code,
+            summary: {
+              title: stateSnapshot.name,
+              description: "State or union territory in India",
+              extract: `${stateSnapshot.name} has ${stateSnapshot.entries.length} registration codes in the current dataset.`,
+            },
           });
         }
-      } finally {
-        if (!controller.signal.aborted) setWikiLoading(false);
       }
     }
 
@@ -517,32 +521,20 @@ export default function Home() {
   }, [districtById, getDistrictEntries, selectedState?.name, stateByCode]);
 
   const shellClass =
-    theme === "dark"
-      ? "bg-[#020617] text-white"
-      : "bg-[#f8fafc] text-slate-900";
+    "bg-[#f8fafc] text-slate-900 dark:bg-[#020617] dark:text-white";
   const panelClass =
-    theme === "dark"
-      ? "border-white/10 bg-[#020617]/84 backdrop-blur-xl"
-      : "border-slate-200/80 bg-white/84 backdrop-blur-xl";
+    "border-slate-200/80 bg-white/84 backdrop-blur-xl dark:border-white/10 dark:bg-[#020617]/84";
   const searchClass =
-    theme === "dark"
-      ? "border-white/10 bg-white/[0.05] text-white placeholder:text-slate-500"
-      : "border-slate-200/80 bg-white/78 text-slate-900 placeholder:text-slate-400";
+    "border-slate-200/80 bg-white/78 text-slate-900 placeholder:text-slate-400 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-slate-500";
   const selectedClass =
-    theme === "dark"
-      ? "border-sky-400/40 bg-sky-400/10 hover:-translate-y-0.5 hover:bg-sky-400/14"
-      : "border-sky-300 bg-sky-50 hover:-translate-y-0.5 hover:bg-sky-100/88";
+    "border-sky-300 bg-sky-50 hover:-translate-y-0.5 hover:bg-sky-100/88 dark:border-sky-400/40 dark:bg-sky-400/10 dark:hover:bg-sky-400/14";
   const idleClass =
-    theme === "dark"
-      ? "border-white/8 bg-white/[0.035] hover:-translate-y-0.5 hover:bg-white/[0.055] hover:border-white/14"
-      : "border-slate-200/80 bg-white/74 hover:-translate-y-0.5 hover:bg-white/88 hover:border-slate-300/80";
-  const mutedLabelClass = theme === "dark" ? "text-slate-500" : "text-slate-600";
-  const mutedTextClass = theme === "dark" ? "text-slate-400" : "text-slate-700";
-  const sectionBorderClass = theme === "dark" ? "border-white/10" : "border-slate-200";
+    "border-slate-200/80 bg-white/74 hover:-translate-y-0.5 hover:bg-white/88 hover:border-slate-300/80 dark:border-white/8 dark:bg-white/[0.035] dark:hover:bg-white/[0.055] dark:hover:border-white/14";
+  const mutedLabelClass = "text-slate-600 dark:text-slate-500";
+  const mutedTextClass = "text-slate-700 dark:text-slate-400";
+  const sectionBorderClass = "border-slate-200 dark:border-white/10";
   const cardClass =
-    theme === "dark"
-      ? "border-white/8 bg-white/[0.035] backdrop-blur-md"
-      : "border-slate-200/80 bg-white/78 backdrop-blur-md";
+    "border-slate-200/80 bg-white/78 backdrop-blur-md dark:border-white/8 dark:bg-white/[0.035]";
 
   const previewPrimaryCode =
     selectedState?.code === "TS"
@@ -640,21 +632,13 @@ export default function Home() {
                     ? `Search within ${selectedState?.code === "TS" ? "TS / TG" : selectedState?.code}`
                     : "Search state, district, or code"
                 }
-                className={`w-full bg-transparent text-sm outline-none ${
-                  theme === "dark"
-                    ? "text-white placeholder:text-slate-500"
-                    : "text-slate-900 placeholder:text-slate-400"
-                }`}
+                className={`w-full bg-transparent text-sm outline-none text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-500`}
               />
               {isSearching ? (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className={`cursor-pointer rounded-full p-1 transition ${
-                    theme === "dark"
-                      ? "text-slate-400 hover:bg-white/[0.06] hover:text-white"
-                      : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                  }`}
+                  className={`cursor-pointer rounded-full p-1 transition text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-white`}
                   aria-label="Clear search"
                   title="Clear search"
                 >
@@ -856,9 +840,7 @@ export default function Home() {
                           </p>
                           <Link
                             href="/blog"
-                            className={`cursor-pointer text-[11px] font-medium transition ${
-                              theme === "dark" ? "text-slate-400 hover:text-sky-300" : "text-slate-500 hover:text-sky-700"
-                            }`}
+                            className={`cursor-pointer text-[11px] font-medium transition text-slate-500 hover:text-sky-700 dark:text-slate-400 dark:hover:text-sky-300`}
                           >
                             View all
                           </Link>
@@ -930,11 +912,7 @@ export default function Home() {
                       {isDistrictMode ? (
                         <div className="mt-3 flex flex-wrap gap-2">
                           <span
-                            className={`rounded-full border px-3 py-1.5 text-[11px] font-medium ${
-                              theme === "dark"
-                                ? "border-white/10 bg-white/[0.05] text-slate-300"
-                                : "border-sky-300 bg-sky-100 text-sky-950"
-                            }`}
+                            className={`rounded-full border px-3 py-1.5 text-[11px] font-medium border-sky-300 bg-sky-100 text-sky-950 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300`}
                           >
                             {selectedDistrictFeature
                               ? `District: ${selectedDistrictFeature.properties.name}`
@@ -998,17 +976,11 @@ export default function Home() {
 
                   {!isSearching && stateNote && !hasSelectedDistrict ? (
                     <div
-                      className={`mt-4 rounded-[18px] border px-3.5 py-3 ${
-                        theme === "dark"
-                          ? "border-amber-400/20 bg-amber-400/8"
-                          : "border-amber-300 bg-amber-50/90"
-                      }`}
+                      className={`mt-4 rounded-[18px] border px-3.5 py-3 border-amber-300 bg-amber-50/90 dark:border-amber-400/20 dark:bg-amber-400/8`}
                     >
                       <div className="flex items-start gap-3">
                         <div
-                          className={`mt-0.5 rounded-full p-1.5 ${
-                            theme === "dark" ? "bg-amber-300/12 text-amber-300" : "bg-amber-100 text-amber-700"
-                          }`}
+                          className={`mt-0.5 rounded-full p-1.5 bg-amber-100 text-amber-700 dark:bg-amber-300/12 dark:text-amber-300`}
                         >
                           <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
@@ -1021,27 +993,19 @@ export default function Home() {
                         </div>
                         <div className="min-w-0">
                           <p
-                            className={`text-[10px] font-semibold uppercase tracking-[0.24em] ${
-                              theme === "dark" ? "text-amber-300/80" : "text-amber-800"
-                            }`}
+                            className={`text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-800 dark:text-amber-300/80`}
                           >
                             {stateNote.eyebrow}
                           </p>
                           <p
-                            className={`mt-1 text-sm leading-6 ${
-                              theme === "dark" ? "text-amber-50/88" : "text-amber-950"
-                            }`}
+                            className={`mt-1 text-sm leading-6 text-amber-950 dark:text-amber-50/88`}
                           >
                             {stateNote.text}
                           </p>
                           {stateRule ? (
                             <Link
                               href={`/blog/${stateRule.slug}`}
-                              className={`mt-3 inline-flex cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                                theme === "dark"
-                                  ? "border-amber-300/20 bg-amber-50/5 text-amber-100 hover:border-amber-300/40"
-                                  : "border-amber-400/40 bg-white text-amber-950 hover:border-amber-500"
-                              }`}
+                              className={`mt-3 inline-flex cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition border-amber-400/40 bg-white text-amber-950 hover:border-amber-500 dark:border-amber-300/20 dark:bg-amber-50/5 dark:text-amber-100 dark:hover:border-amber-300/40`}
                             >
                               Read full rule page
                             </Link>
@@ -1053,23 +1017,17 @@ export default function Home() {
 
                   {hasSelectedDistrict ? (
                     <div
-                      className={`mt-4 rounded-[18px] border px-4 py-3 ${
-                        theme === "dark"
-                          ? "border-sky-400/20 bg-sky-400/10"
-                          : "border-sky-300 bg-sky-100"
-                      }`}
+                      className={`mt-4 rounded-[18px] border px-4 py-3 border-sky-300 bg-sky-100 dark:border-sky-400/20 dark:bg-sky-400/10`}
                     >
                       <p
-                        className={`text-[10px] font-semibold uppercase tracking-[0.24em] ${
-                          theme === "dark" ? "text-sky-300/80" : "text-sky-900"
-                        }`}
+                        className={`text-[10px] font-semibold uppercase tracking-[0.24em] text-sky-900 dark:text-sky-300/80`}
                       >
                         Selected district
                       </p>
-                      <p className={`mt-1 text-base font-semibold tracking-[-0.02em] ${theme === "dark" ? "text-white" : "text-slate-950"}`}>
+                      <p className={`mt-1 text-base font-semibold tracking-[-0.02em] text-slate-950 dark:text-white`}>
                         {selectedDistrictFeature?.properties.name}
                       </p>
-                      <p className={`mt-1 text-sm ${theme === "dark" ? mutedTextClass : "text-slate-700"}`}>
+                      <p className={`mt-1 text-sm ${mutedTextClass}`}>
                         {filteredEntries.length} matching {filteredEntries.length === 1 ? "code" : "codes"}
                       </p>
                     </div>
@@ -1086,11 +1044,13 @@ export default function Home() {
                         wiki_url: wikiUrl,
                       })
                     }
-                    className={`group mt-3 block cursor-pointer rounded-[18px] border p-3 transition duration-200 hover:-translate-y-0.5 ${cardClass} ${theme === "dark" ? "hover:bg-white/[0.05]" : "hover:bg-slate-100"}`}
+                    className={`group mt-3 block cursor-pointer rounded-[18px] border p-3 transition duration-200 hover:-translate-y-0.5 ${cardClass} hover:bg-slate-100 dark:hover:bg-white/[0.05]`}
                   >
                     <div className="overflow-hidden rounded-[18px]">
                       {wikiSummary?.thumbnailUrl ? (
                         <div className="relative h-28 overflow-hidden rounded-[16px]">
+                          {/* Remote Wikipedia thumbnail, already small; not worth routing through the image optimizer. */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={wikiSummary.thumbnailUrl}
                             alt={wikiSummary.title ?? selectedState?.name}
@@ -1122,11 +1082,7 @@ export default function Home() {
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 text-xs font-medium ${
-                          theme === "dark"
-                            ? "text-slate-500 group-hover:text-slate-300"
-                            : "text-slate-400 group-hover:text-slate-600"
-                        }`}
+                        className={`shrink-0 text-xs font-medium text-slate-400 group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300`}
                       >
                         Wikipedia
                       </span>
@@ -1173,11 +1129,7 @@ export default function Home() {
                                 {entry.alternateCodes.map((code) => (
                                   <span
                                     key={code}
-                                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] ${
-                                      theme === "dark"
-                                        ? "border-white/10 bg-white/[0.04] text-slate-300"
-                                        : "border-slate-300 bg-white text-slate-700"
-                                    }`}
+                                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] border-slate-300 bg-white text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300`}
                                   >
                                     {code}
                                   </span>
@@ -1210,11 +1162,7 @@ export default function Home() {
                               href={getCodeUrl(entry.rtoCode)}
                               aria-label={`Open the ${entry.rtoCode} page`}
                               title={`Open the ${entry.rtoCode} page`}
-                              className={`flex shrink-0 items-center rounded-r-[16px] border-l px-3 transition ${sectionBorderClass} ${
-                                theme === "dark"
-                                  ? "text-slate-400 hover:text-sky-300"
-                                  : "text-slate-500 hover:text-sky-700"
-                              }`}
+                              className={`flex shrink-0 items-center rounded-r-[16px] border-l px-3 transition ${sectionBorderClass} text-slate-500 hover:text-sky-700 dark:text-slate-400 dark:hover:text-sky-300`}
                             >
                               {openIcon}
                             </Link>
@@ -1243,7 +1191,7 @@ export default function Home() {
           </div>
         </aside>
 
-        <main className={`relative order-first h-full min-h-0 lg:order-none ${theme === "dark" ? "bg-[#020617]" : "bg-slate-100"}`}>
+        <main className={`relative order-first h-full min-h-0 lg:order-none bg-slate-100 dark:bg-[#020617]`}>
           <RTOMap
             data={activeMapData}
             selectedRTO={selectedMapFeature}
@@ -1258,20 +1206,12 @@ export default function Home() {
               style={{ left: hoveredState.x, top: hoveredState.y }}
             >
               <div
-                className={`relative overflow-hidden rounded-[16px] border backdrop-blur-xl ${
-                  theme === "dark"
-                    ? "border-white/12 bg-slate-950/68"
-                    : "border-white/70 bg-white/72"
-                }`}
+                className={`relative overflow-hidden rounded-[16px] border backdrop-blur-xl border-white/70 bg-white/72 dark:border-white/12 dark:bg-slate-950/68`}
               >
                 <div className="absolute inset-x-3 top-0 h-px bg-white/40" />
                 <div className="flex items-center gap-2.5 px-3 py-2.5">
                   <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border ${
-                      theme === "dark"
-                        ? "border-white/10 bg-white/[0.05] text-sky-300"
-                        : "border-slate-200/80 bg-white/80 text-[#184f9c]"
-                    }`}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-slate-200/80 bg-white/80 text-[#184f9c] dark:border-white/10 dark:bg-white/[0.05] dark:text-sky-300`}
                   >
                     <div className="relative h-3 w-3 rounded-full border border-current">
                       <div className="absolute inset-[2px] rounded-full border border-current" />
@@ -1279,9 +1219,7 @@ export default function Home() {
                   </div>
                   <div className="min-w-0">
                     <p
-                      className={`truncate text-sm font-semibold tracking-[-0.02em] ${
-                        theme === "dark" ? "text-white" : "text-slate-900"
-                      }`}
+                      className={`truncate text-sm font-semibold tracking-[-0.02em] text-slate-900 dark:text-white`}
                     >
                       {hoveredState.title}
                     </p>
@@ -1293,11 +1231,7 @@ export default function Home() {
                         {hoveredState.codes.map((code) => (
                           <span
                             key={code}
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                              theme === "dark"
-                                ? "border-white/10 bg-white/[0.05] text-slate-200"
-                                : "border-sky-300 bg-sky-100 text-sky-950"
-                            }`}
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] border-sky-300 bg-sky-100 text-sky-950 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200`}
                           >
                             {code}
                           </span>
@@ -1307,11 +1241,7 @@ export default function Home() {
                   </div>
                 </div>
                 <div
-                  className={`h-[2px] w-full ${
-                    theme === "dark"
-                      ? "bg-[linear-gradient(90deg,rgba(125,211,252,0.18)_0%,rgba(59,130,246,0.4)_50%,rgba(125,211,252,0.18)_100%)]"
-                      : "bg-[linear-gradient(90deg,rgba(59,130,246,0.10)_0%,rgba(59,130,246,0.24)_50%,rgba(59,130,246,0.10)_100%)]"
-                  }`}
+                  className={`h-[2px] w-full bg-[linear-gradient(90deg,rgba(59,130,246,0.10)_0%,rgba(59,130,246,0.24)_50%,rgba(59,130,246,0.10)_100%)] dark:bg-[linear-gradient(90deg,rgba(125,211,252,0.18)_0%,rgba(59,130,246,0.4)_50%,rgba(125,211,252,0.18)_100%)]`}
                 />
               </div>
             </div>

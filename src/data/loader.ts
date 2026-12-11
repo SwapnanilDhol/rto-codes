@@ -2,7 +2,10 @@ import { RTOGeoJSON, RTOFeature } from "@/types/rto";
 import rawData from "./india-states-lite.json";
 
 export function loadIndiaStates(): RTOGeoJSON {
-  const datameet = rawData as { type: string; features: Array<{ type: string; properties: { ST_NM: string }; geometry: any }> };
+  const datameet = rawData as {
+    type: string;
+    features: Array<{ type: string; properties: { ST_NM: string }; geometry: RTOFeature["geometry"] }>;
+  };
 
   const features: RTOFeature[] = [];
 
@@ -59,7 +62,7 @@ export function loadIndiaStates(): RTOGeoJSON {
   };
 
   for (const feature of datameet.features) {
-    let stateName = feature.properties.ST_NM;
+    const stateName = feature.properties.ST_NM;
     // Normalize DataMeet name to standard name
     const normalizedName = stateNameMap[stateName] || stateName;
     const stateCode = codeMap[normalizedName];

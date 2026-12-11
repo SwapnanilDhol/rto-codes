@@ -1,10 +1,9 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { GeoJSON, MapContainer, useMap } from "react-leaflet";
 import L, { LatLngBoundsExpression, Layer, LeafletMouseEvent } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { Feature } from "geojson";
 import { RTOFeature, RTOGeoJSON } from "@/types/rto";
 import { indiaStatesGeoJSON } from "@/data/loader";
 
@@ -33,7 +32,7 @@ const FIT_MAX_ZOOM = { state: 8, district: 10 } as const;
 function getBoundsFromFeature(feature: RTOFeature): L.LatLngBounds | null {
   // Covers every ring of every polygon, so multi-part states (Tamil Nadu,
   // Gujarat, the island territories) frame as a whole rather than one islet.
-  const bounds = L.geoJSON(feature as Feature).getBounds();
+  const bounds = L.geoJSON(feature as Parameters<typeof L.geoJSON>[0]).getBounds();
   return bounds.isValid() ? bounds : null;
 }
 
@@ -185,11 +184,14 @@ function RTOMap({
         };
   }, [detailLevel, theme]);
 
-  const getFeatureStyle = (feature: RTOFeature, isHovered = false, isSelected = false) => {
-    if (isSelected) return featureStyle.selected;
-    if (isHovered) return featureStyle.hover;
-    return featureStyle.base;
-  };
+  const getFeatureStyle = useCallback(
+    (isHovered = false, isSelected = false) => {
+      if (isSelected) return featureStyle.selected;
+      if (isHovered) return featureStyle.hover;
+      return featureStyle.base;
+    },
+    [featureStyle]
+  );
 
   const isFeatureSelected = (feature: RTOFeature) =>
     selectedFeatureIdRef.current === feature.properties.id;
@@ -208,25 +210,25 @@ function RTOMap({
 
       const path = layer as L.Path;
       const selected = isFeatureSelected(feature);
-      path.setStyle(getFeatureStyle(feature, false, selected));
+      path.setStyle(getFeatureStyle(false, selected));
 
       if (selected) {
         path.bringToFront();
       }
     });
-  }, [selectedRTO, featureStyle]);
+  }, [selectedRTO, getFeatureStyle]);
 
   const onEachFeature = (feature: RTOFeature, layer: Layer) => {
     const path = layer as L.Path;
     const isSelected = isFeatureSelected(feature);
-    path.setStyle(getFeatureStyle(feature, false, isSelected));
+    path.setStyle(getFeatureStyle(false, isSelected));
     if ("options" in path) {
       path.options.className = "cursor-pointer";
     }
 
     const updateHover = (event: LeafletMouseEvent) => {
       const selected = isFeatureSelected(feature);
-      path.setStyle(getFeatureStyle(feature, true, selected));
+      path.setStyle(getFeatureStyle(true, selected));
       path.bringToFront();
       onRTOHover?.(feature, {
         x: event.originalEvent.clientX,
@@ -239,7 +241,7 @@ function RTOMap({
       mousemove: updateHover,
       mouseout: () => {
         const selected = isFeatureSelected(feature);
-        path.setStyle(getFeatureStyle(feature, false, selected));
+        path.setStyle(getFeatureStyle(false, selected));
         onRTOHover?.(null, undefined);
       },
       click: (event) => {
@@ -281,7 +283,7 @@ function RTOMap({
         style={(feature) => {
           const currentFeature = feature as RTOFeature;
           const isSelected = isFeatureSelected(currentFeature);
-          return getFeatureStyle(currentFeature, false, isSelected);
+          return getFeatureStyle(false, isSelected);
         }}
         onEachFeature={onEachFeature}
       />

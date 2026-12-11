@@ -13,18 +13,12 @@ const navLinks = [
 export default function SiteNav() {
   const { theme, toggleTheme } = useTheme();
   const navClass =
-    theme === "dark"
-      ? "border-white/10 bg-[#020617]/95"
-      : "border-slate-200/70 bg-white/90";
-  const brandClass = theme === "dark" ? "text-white" : "text-slate-950";
+    "border-slate-200/70 bg-white/90 dark:border-white/10 dark:bg-[#020617]/95";
+  const brandClass = "text-slate-950 dark:text-white";
   const linkClass =
-    theme === "dark"
-      ? "text-slate-400 hover:bg-white/[0.05] hover:text-white"
-      : "text-slate-700 hover:bg-slate-100 hover:text-slate-950";
+    "text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.05] dark:hover:text-white";
   const buttonClass =
-    theme === "dark"
-      ? "text-slate-400 hover:bg-white/[0.05] hover:text-white"
-      : "text-slate-700 hover:bg-slate-100 hover:text-slate-950";
+    "text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.05] dark:hover:text-white";
 
   return (
     <nav className={`flex h-[var(--site-nav-height)] w-full items-center justify-between border-b px-4 sm:px-6 ${navClass}`}>

@@ -1,21 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import SiteNav from "@/components/SiteNav";
 import { absoluteOgImageUrl, absoluteTwitterImageUrl, siteConfig } from "@/lib/site";
 import "./globals.css";
 
-const themeInitScript = `
-  try {
-    var storedTheme = localStorage.getItem("rto-theme");
-    var resolvedTheme = storedTheme === "dark" || storedTheme === "light"
-      ? storedTheme
-      : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
-    document.documentElement.dataset.theme = resolvedTheme;
-  } catch (error) {}
-`;
+// Keep in sync with resolveTheme() in ThemeProvider.
+const themeInitScript = `(function(){try{var s=localStorage.getItem("rto-theme");var t=s==="dark"||s==="light"?s:(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");var r=document.documentElement;r.classList.toggle("dark",t==="dark");r.dataset.theme=t}catch(e){}})()`;
 
 export const viewport: Viewport = {
   colorScheme: "dark light",
@@ -93,9 +84,8 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <Script id="theme-init" strategy="beforeInteractive">
-          {themeInitScript}
-        </Script>
+        {/* Blocking inline script: sets the theme class before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <meta property="og:logo" content={logoUrl} />
       </head>
       <body className="h-full antialiased">

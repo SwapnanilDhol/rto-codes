@@ -1,28 +1,64 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 type Theme = "dark" | "light";
 const STORAGE_KEY = "rto-theme";
+const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
 
-function getSystemTheme(): Theme {
-  if (typeof window === "undefined") return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+/**
+ * The theme lives on <html> (the `dark` class), set before first paint by the
+ * inline script in the root layout. Styling is done with CSS `dark:` variants,
+ * so server and client markup are identical. This store only exposes the theme
+ * to the few places that need it in JS (the map colours and the toggle).
+ */
+const listeners = new Set<() => void>();
+
+function getStoredTheme(): Theme | null {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored === "dark" || stored === "light" ? stored : null;
+  } catch {
+    return null;
+  }
 }
 
-function getInitialTheme(): Theme {
-  if (typeof window === "undefined") return "light";
+function resolveTheme(): Theme {
+  return (
+    getStoredTheme() ?? (window.matchMedia(SYSTEM_DARK_QUERY).matches ? "dark" : "light")
+  );
+}
 
-  const storedTheme = localStorage.getItem(STORAGE_KEY);
-  if (storedTheme === "dark" || storedTheme === "light") {
-    return storedTheme;
-  }
+function applyTheme(theme: Theme) {
+  const root = document.documentElement;
+  root.classList.toggle("dark", theme === "dark");
+  root.dataset.theme = theme;
+  listeners.forEach((listener) => listener());
+}
 
-  if (document.documentElement.classList.contains("dark")) {
-    return "dark";
-  }
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
-  return getSystemTheme();
+function getSnapshot(): Theme {
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+// The server cannot know the visitor's theme. React swaps in the real value
+// right after hydration, without a mismatch.
+function getServerSnapshot(): Theme {
+  return "light";
 }
 
 interface ThemeContextType {
@@ -33,51 +69,35 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
-  const [hasManualPreference, setHasManualPreference] = useState(() => {
-    if (typeof window === "undefined") return false;
-    const storedTheme = localStorage.getItem(STORAGE_KEY);
-    return storedTheme === "dark" || storedTheme === "light";
-  });
+  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    document.documentElement.dataset.theme = theme;
+  useLayoutEffect(() => {
+    // In development React re-mounts <html> and drops the class the inline
+    // script set; re-apply it before paint. A no-op in production.
+    applyTheme(resolveTheme());
 
-    if (hasManualPreference) {
-      localStorage.setItem(STORAGE_KEY, theme);
-      return;
-    }
-
-    localStorage.removeItem(STORAGE_KEY);
-  }, [hasManualPreference, theme]);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const storedTheme = localStorage.getItem(STORAGE_KEY);
-
-    if (hasManualPreference || storedTheme === "dark" || storedTheme === "light") {
-      return;
-    }
-
-    const handleChange = (event: MediaQueryListEvent) => {
-      setTheme(event.matches ? "dark" : "light");
+    // Follow the system setting until the visitor picks a theme themselves.
+    const mediaQuery = window.matchMedia(SYSTEM_DARK_QUERY);
+    const handleChange = () => {
+      if (!getStoredTheme()) applyTheme(resolveTheme());
     };
-
     mediaQuery.addEventListener("change", handleChange);
     return () => mediaQuery.removeEventListener("change", handleChange);
-  }, [hasManualPreference]);
+  }, []);
 
-  const toggleTheme = () => {
-    setHasManualPreference(true);
-    setTheme((currentTheme) => (currentTheme === "dark" ? "light" : "dark"));
-  };
+  const toggleTheme = useCallback(() => {
+    const next: Theme = getSnapshot() === "dark" ? "light" : "dark";
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Storage can be unavailable (private mode); the toggle still works for this visit.
+    }
+    applyTheme(next);
+  }, []);
 
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  const value = useMemo(() => ({ theme, toggleTheme }), [theme, toggleTheme]);
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

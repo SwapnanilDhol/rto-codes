@@ -1,11 +1,9 @@
 "use client";
 
 import { stateTransportData } from "@/data/state-transport-data";
-import { getStateSlug } from "@/lib/state-content";
 
 interface TransportStatsProps {
   stateCode: string;
-  stateName: string;
 }
 
 function formatNumber(num?: number): string {
@@ -21,7 +19,7 @@ function formatLargeNumber(num?: number): string {
   return num.toLocaleString("en-IN");
 }
 
-export default function TransportStats({ stateCode, stateName }: TransportStatsProps) {
+export default function TransportStats({ stateCode }: TransportStatsProps) {
   const data = stateTransportData[stateCode.toLowerCase()];
 
   if (!data) {
