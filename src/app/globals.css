@@ -94,16 +94,6 @@ body {
   color: #ffffff !important;
 }
 
-/* Draw control styles */
-.leaflet-draw-toolbar a {
-  background-color: #27272a !important;
-  border: none !important;
-}
-
-.leaflet-draw-toolbar a:hover {
-  background-color: #3f3f46 !important;
-}
-
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
 }
